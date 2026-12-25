@@ -1,3 +1,4 @@
+
 const express = require("express");
 const pool = require("../config/db");
 const requireAuth = require("../middleware/auth");
@@ -9,20 +10,24 @@ router.get("/", requireAuth, async (req, res) => {
         const result = await pool.query(
             `SELECT
                 COALESCE(SUM(
-                    CASE WHEN type = 'income' THEN amount ELSE 0 END
+                    CASE WHEN type = 'income' AND status = 'paid'
+                    THEN amount ELSE 0 END
                 ), 0) AS income,
 
                 COALESCE(SUM(
-                    CASE WHEN type = 'expense' THEN amount ELSE 0 END
+                    CASE WHEN type = 'expense' AND status = 'paid'
+                    THEN amount ELSE 0 END
                 ), 0) AS expenses,
 
-                COUNT(*) AS total_transactions
+                COUNT(*) FILTER (
+                    WHERE status <> 'cancelled'
+                ) AS total_transactions
 
              FROM transactions
              WHERE business_id = $1
-             AND transaction_date >= date_trunc('month', CURRENT_DATE)
-             AND transaction_date < date_trunc('month', CURRENT_DATE)
-                 + INTERVAL '1 month'`,
+               AND transaction_date >= date_trunc('month', CURRENT_DATE)
+               AND transaction_date < date_trunc('month', CURRENT_DATE)
+                   + INTERVAL '1 month'`,
             [req.session.user.business_id]
         );
 
@@ -39,7 +44,7 @@ router.get("/", requireAuth, async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Erro no dashboard:", error);
 
         res.status(500).json({
             error: "Erro ao carregar o dashboard."
