@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Nexora | Gestão Financeira</title>
+
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/app.js" defer></script>
+</head>
+
+<body>
+    <main class="auth-screen" id="authScreen">
+        <section class="auth-card">
+            <div class="brand">
+                <span class="brand-icon">N</span>
+                <span>NEXORA</span>
+            </div>
+
+            <h1 id="authTitle">Bem-vindo à Nexora</h1>
+            <p class="muted" id="authSubtitle">
+                Entre para acompanhar as finanças do seu comércio.
+            </p>
+
+            <form id="loginForm">
+                <label for="loginEmail">E-mail</label>
+                <input id="loginEmail" type="email" required
+                    placeholder="seu@email.com">
+
+                <label for="loginPassword">Senha</label>
+                <input id="loginPassword" type="password" required
+                    placeholder="Sua senha">
+
+                <button type="submit" class="primary-button">
+                    Entrar
+                </button>
+            </form>
+
+            <form id="registerForm" class="hidden">
+                <label for="registerName">Seu nome</label>
+                <input id="registerName" required>
+
+                <label for="businessName">Nome do comércio</label>
+                <input id="businessName" required>
+
+                <label for="registerEmail">E-mail</label>
+                <input id="registerEmail" type="email" required>
+
+                <label for="registerPassword">Senha (mínimo 8 caracteres)</label>
+                <input id="registerPassword" type="password"
+                    minlength="8" required>
+
+                <button type="submit" class="primary-button">
+                    Criar conta
+                </button>
+            </form>
+
+            <p id="authMessage" class="message" role="status"></p>
+
+            <button id="toggleAuth" class="text-button">
+                Não tem conta? Cadastre-se
+            </button>
+        </section>
+    </main>
+
+    <div class="app hidden" id="appScreen">
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="brand-icon">N</span>
+                <span>NEXORA</span>
+            </div>
+
+            <nav>
+                <button class="nav-item active" data-page="dashboard">
+                    Visão geral
+                </button>
+                <button class="nav-item" data-page="transactions">
+                    Transações
+                </button>
+            </nav>
+
+            <button id="logoutButton" class="logout-button">
+                Sair da conta
+            </button>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <p class="muted">Painel financeiro</p>
+                    <h2 id="welcomeName">Olá!</h2>
+                </div>
+                <span class="status">Conta ativa</span>
+            </header>
+
+            <section id="dashboardPage">
+                <h1>Visão geral</h1>
+                <p class="muted">Resumo financeiro deste mês.</p>
+
+                <div class="cards">
+                    <article class="stat-card">
+                        <span>Receitas</span>
+                        <strong id="incomeValue">R$ 0,00</strong>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Despesas</span>
+                        <strong id="expenseValue">R$ 0,00</strong>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Saldo</span>
+                        <strong id="balanceValue">R$ 0,00</strong>
+                    </article>
+                </div>
+
+                <article class="panel">
+                    <h3>Movimentações</h3>
+                    <p class="muted">
+                        Quantidade de transações no mês:
+                        <strong id="transactionCount">0</strong>
+                    </p>
+                </article>
+            </section>
+
+            <section id="transactionsPage" class="hidden">
+                <h1>Transações</h1>
+                <p class="muted">Registre receitas e despesas.</p>
+
+                <form id="transactionForm" class="panel form-grid">
+                    <div>
+                        <label for="description">Descrição</label>
+                        <input id="description" required
+                            placeholder="Ex.: Venda de produtos">
+                    </div>
+
+                    <div>
+                        <label for="type">Tipo</label>
+                        <select id="type">
+                            <option value="income">Receita</option>
+                            <option value="expense">Despesa</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="amount">Valor (R$)</label>
+                        <input id="amount" type="number"
+                            min="0.01" step="0.01" required>
+                    </div>
+
+                    <div>
+                        <label for="transactionDate">Data</label>
+                        <input id="transactionDate" type="date" required>
+                    </div>
+
+                    <button type="submit" class="primary-button">
+                        Adicionar transação
+                    </button>
+                </form>
+
+                <article class="panel">
+                    <h3>Últimas transações</h3>
+                    <div id="transactionList"></div>
+                </article>
+            </section>
+
+            <p id="appMessage" class="message" role="status"></p>
+        </main>
+    </div>
+</body>
+</html>
