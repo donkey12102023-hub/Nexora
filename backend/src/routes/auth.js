@@ -1,89 +1,180 @@
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const pool = require("../config/db");
 
 const router = express.Router();
 
-router.post("/register", async (req, res) => {
-    const { name, email, password, businessName } = req.body;
+function publicUser(user) {
+    return {
+        id: user.id,
+        business_id: user.business_id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+    };
+}
 
-    if (!name || !email || !password || !businessName) {
+function startSession(req, user, res, statusCode = 200) {
+    req.session.regenerate((error) => {
+        if (error) {
+            console.error("Erro ao iniciar sessão:", error);
+            return res.status(500).json({
+                error: "Não foi possível iniciar sua sessão."
+            });
+        }
+
+        req.session.user = publicUser(user);
+
+        req.session.save((saveError) => {
+            if (saveError) {
+                console.error("Erro ao salvar sessão:", saveError);
+                return res.status(500).json({
+                    error: "Não foi possível salvar sua sessão."
+                });
+            }
+
+            res.status(statusCode).json({
+                message: statusCode === 201
+                    ? "Conta criada com sucesso."
+                    : "Login realizado com sucesso.",
+                user: req.session.user
+            });
+        });
+    });
+}
+
+// CADASTRO
+router.post("/register", async (req, res) => {
+    const { name, businessName, email, password } = req.body || {};
+
+    if (
+        typeof name !== "string" ||
+        typeof businessName !== "string" ||
+        typeof email !== "string" ||
+        typeof password !== "string"
+    ) {
+        return res.status(400).json({
+            error: "Preencha todos os campos corretamente."
+        });
+    }
+
+    const cleanName = name.trim();
+    const cleanBusiness = businessName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanName || !cleanBusiness || !cleanEmail || !password) {
         return res.status(400).json({
             error: "Preencha todos os campos."
         });
     }
 
-    if (password.length < 8) {
+    if (cleanName.length > 120 || cleanBusiness.length > 150) {
         return res.status(400).json({
-            error: "A senha precisa ter pelo menos 8 caracteres."
+            error: "Nome ou nome do comércio muito longo."
         });
     }
 
-    const normalizedEmail = String(email).trim().toLowerCase();
+    if (
+        cleanEmail.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+    ) {
+        return res.status(400).json({
+            error: "Informe um e-mail válido."
+        });
+    }
 
-    const client = await pool.connect();
+    if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
+        return res.status(400).json({
+            error: "A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes."
+        });
+    }
+
+    let client;
+    let transactionOpen = false;
 
     try {
+        client = await pool.connect();
+
         await client.query("BEGIN");
+        transactionOpen = true;
 
         const existing = await client.query(
             "SELECT id FROM users WHERE email = $1",
-            [normalizedEmail]
+            [cleanEmail]
         );
 
         if (existing.rows.length > 0) {
             await client.query("ROLLBACK");
+            transactionOpen = false;
+
             return res.status(409).json({
                 error: "Este e-mail já está cadastrado."
             });
         }
 
-        const business = await client.query(
-            "INSERT INTO businesses (name) VALUES ($1) RETURNING id",
-            [String(businessName).trim()]
+        const businessResult = await client.query(
+            `INSERT INTO businesses (name)
+             VALUES ($1)
+             RETURNING id`,
+            [cleanBusiness]
         );
+
+        const businessId = businessResult.rows[0].id;
 
         const passwordHash = await bcrypt.hash(password, 12);
 
-        const user = await client.query(
+        const userResult = await client.query(
             `INSERT INTO users
-            (business_id, name, email, password_hash)
-            VALUES ($1, $2, $3, $4)
-            RETURNING id, business_id, name, email`,
-            [
-                business.rows[0].id,
-                String(name).trim(),
-                normalizedEmail,
-                passwordHash
-            ]
+                (business_id, name, email, password_hash, role)
+             VALUES ($1, $2, $3, $4, 'owner')
+             RETURNING id, business_id, name, email, role`,
+            [businessId, cleanName, cleanEmail, passwordHash]
+        );
+
+        await client.query(
+            `INSERT INTO business_settings (business_id)
+             VALUES ($1)`,
+            [businessId]
         );
 
         await client.query("COMMIT");
+        transactionOpen = false;
 
-        req.session.user = user.rows[0];
-
-        res.status(201).json({
-            message: "Conta criada com sucesso.",
-            user: req.session.user
-        });
+        startSession(req, userResult.rows[0], res, 201);
 
     } catch (error) {
-        await client.query("ROLLBACK");
-        console.error(error);
+        if (client && transactionOpen) {
+            await client.query("ROLLBACK").catch(() => {});
+        }
+
+        console.error("Erro no cadastro:", error);
+
+        if (error.code === "23505") {
+            return res.status(409).json({
+                error: "Este e-mail já está cadastrado."
+            });
+        }
 
         res.status(500).json({
-            error: "Não foi possível criar a conta."
+            error: "Não foi possível criar sua conta."
         });
 
     } finally {
-        client.release();
+        if (client) client.release();
     }
 });
 
+// LOGIN
 router.post("/login", async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (
+        typeof email !== "string" ||
+        typeof password !== "string" ||
+        !email.trim() ||
+        !password
+    ) {
         return res.status(400).json({
             error: "Informe e-mail e senha."
         });
@@ -91,45 +182,60 @@ router.post("/login", async (req, res) => {
 
     try {
         const result = await pool.query(
-            `SELECT id, business_id, name, email, password_hash
-             FROM users WHERE email = $1`,
-            [String(email).trim().toLowerCase()]
+            `SELECT id, business_id, name, email,
+                    password_hash, role, is_active
+             FROM users
+             WHERE email = $1`,
+            [email.trim().toLowerCase()]
         );
 
         const user = result.rows[0];
 
-        if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        if (
+            !user ||
+            !user.is_active ||
+            !(await bcrypt.compare(password, user.password_hash))
+        ) {
             return res.status(401).json({
                 error: "E-mail ou senha incorretos."
             });
         }
 
-        req.session.regenerate((error) => {
-            if (error) {
-                return res.status(500).json({
-                    error: "Erro ao iniciar sessão."
-                });
-            }
+        await pool.query(
+            "UPDATE users SET last_login_at = NOW() WHERE id = $1",
+            [user.id]
+        );
 
-            delete user.password_hash;
-            req.session.user = user;
-
-            res.json({
-                message: "Login realizado.",
-                user
-            });
-        });
+        startSession(req, user, res);
 
     } catch (error) {
-        console.error(error);
+        console.error("Erro no login:", error);
 
         res.status(500).json({
-            error: "Erro ao realizar login."
+            error: "Não foi possível realizar o login."
         });
     }
 });
 
+// USUÁRIO AUTENTICADO
+router.get("/me", (req, res) => {
+    if (!req.session || !req.session.user) {
+        return res.status(401).json({
+            error: "Não autenticado."
+        });
+    }
+
+    res.json({
+        user: req.session.user
+    });
+});
+
+// SAIR
 router.post("/logout", (req, res) => {
+    if (!req.session) {
+        return res.json({ message: "Sessão encerrada." });
+    }
+
     req.session.destroy((error) => {
         if (error) {
             return res.status(500).json({
@@ -137,19 +243,17 @@ router.post("/logout", (req, res) => {
             });
         }
 
-        res.clearCookie("nexora.sid");
-        res.json({ message: "Sessão encerrada." });
-    });
-});
-
-router.get("/me", (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({
-            error: "Não autenticado."
+        res.clearCookie("connect.sid", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/"
         });
-    }
 
-    res.json({ user: req.session.user });
+        res.json({
+            message: "Sessão encerrada."
+        });
+    });
 });
 
 module.exports = router;
