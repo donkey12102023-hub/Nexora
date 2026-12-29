@@ -83,9 +83,9 @@ router.get("/events", async (req, res) => {
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
     res.flushHeaders?.();
-    res.write("event: ready\\ndata: connected\\n\\n");
+    res.write("event: ready\ndata: connected\n\n");
     const onNotification = (msg) => {
-      if (msg.channel === "nexora_admin_updates") res.write("data: " + msg.payload + "\\n\\n");
+      if (msg.channel === "nexora_admin_updates") res.write("data: " + msg.payload + "\n\n");
     };
     client.on("notification", onNotification);
     const keepAlive = setInterval(() => res.write(": keep-alive\\n\\n"), 25000);
