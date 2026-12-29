@@ -1,6 +1,14 @@
 const DESTINATION_EMAIL = "Nexoraassessoriass@gmail.com";
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
+function doGet() {
+  return jsonResponse({
+    success: true,
+    service: "Nexora Apps Script",
+    message: "Web App ativo. O envio de extratos utiliza POST."
+  });
+}
+
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
