@@ -30,7 +30,8 @@ AS $$
 BEGIN
   PERFORM pg_notify('nexora_admin_updates',
     json_build_object('table', TG_TABLE_NAME, 'operation', TG_OP)::text);
-  RETURN COALESCE(NEW, OLD);
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
 END;
 $$;
 
