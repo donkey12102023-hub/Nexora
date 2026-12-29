@@ -54,15 +54,22 @@ app.use((req,res,next)=>{
       ? crypto.createHash("sha256").update(value).digest("hex").slice(0,12)
       : null;
     const sessionFingerprint=fingerprint(req.sessionID);
+    const setCookieLines=Array.isArray(setCookieHeader)?setCookieHeader:(typeof setCookieHeader==="string"?[setCookieHeader]:[]);
+    const clientSetCookie=setCookieLines.find(value=>value.startsWith("nexora.client.sid="))||"";
+    const cookieAttributes=clientSetCookie.split(";").slice(1).map(value=>value.trim().split("=")[0].toLowerCase()).filter(Boolean);
     console.log("[AUTH_DIAG]",JSON.stringify({
       method:req.method,
       path:originalUrl,
       status:res.statusCode,
+      host:req.headers.host||null,
+      origin:req.headers.origin||null,
+      refererOrigin:req.headers.referer?(()=>{try{return new URL(req.headers.referer).origin}catch{return "invalid"}})():null,
       clientCookieReceived:clientCookies.length>0,
       clientCookieCount:clientCookies.length,
       clientCookieFingerprint:fingerprint(cookieValue),
       sessionFingerprint,
       setCookieFingerprint:fingerprint(setCookieValue),
+      cookieAttributes,
       sessionLoaded:Boolean(req.session),
       userLoaded:Boolean(req.session&&req.session.user),
       sessionCookieSet:Boolean(setCookieValue),
