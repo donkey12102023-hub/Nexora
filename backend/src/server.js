@@ -22,7 +22,7 @@ app.use(express.json({limit:"100kb"}));
 app.use(express.urlencoded({extended:true,limit:"100kb"}));
 app.use("/api",(req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 const sessionStore=new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true});
-const sessionOptions={store:sessionStore,secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}};
+const sessionOptions={store:sessionStore,secret:process.env.SESSION_SECRET,name:"nexora.client.sid",resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}};
 const adminSessionOptions={...sessionOptions,name:"nexora.admin.sid",cookie:{...sessionOptions.cookie,path:"/api/admin",maxAge:1000*60*60*8}};
 // Cada requisição deve passar por apenas um middleware de sessão.
 // Isso evita que o cookie administrativo sobrescreva o cookie da sessão do cliente.
@@ -43,12 +43,12 @@ app.use((req,res,next)=>{
   res.on("finish",()=>{
     const cookieHeader=req.headers.cookie||"";
     const cookieParts=cookieHeader.split(";").map(part=>part.trim()).filter(Boolean);
-    const clientCookies=cookieParts.filter(part=>part.startsWith("connect.sid="));
-    const cookieValue=clientCookies[0]?.slice("connect.sid=".length)||"";
+    const clientCookies=cookieParts.filter(part=>part.startsWith("nexora.client.sid="));
+    const cookieValue=clientCookies[0]?.slice("nexora.client.sid=".length)||"";
     const setCookieHeader=res.getHeader("Set-Cookie");
-    const setCookieLine=Array.isArray(setCookieHeader)?setCookieHeader.find(value=>value.startsWith("connect.sid=")):setCookieHeader;
-    const setCookieValue=typeof setCookieLine==="string"&&setCookieLine.startsWith("connect.sid=")
-      ? setCookieLine.slice("connect.sid=".length).split(";")[0]
+    const setCookieLine=Array.isArray(setCookieHeader)?setCookieHeader.find(value=>value.startsWith("nexora.client.sid=")):setCookieHeader;
+    const setCookieValue=typeof setCookieLine==="string"&&setCookieLine.startsWith("nexora.client.sid=")
+      ? setCookieLine.slice("nexora.client.sid=".length).split(";")[0]
       : "";
     const fingerprint=value=>value
       ? crypto.createHash("sha256").update(value).digest("hex").slice(0,12)
