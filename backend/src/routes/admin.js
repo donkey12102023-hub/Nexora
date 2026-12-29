@@ -52,6 +52,38 @@ router.post("/logout", requireAdmin, (req, res) => {
   });
 });
 router.use(requireAdmin);
+router.get("/events", async (req, res) => {
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("LISTEN nexora_admin_updates");
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.flushHeaders?.();
+    res.write("event: ready\\ndata: connected\\n\\n");
+    const onNotification = (msg) => {
+      if (msg.channel === "nexora_admin_updates") res.write("data: " + msg.payload + "\\n\\n");
+    };
+    client.on("notification", onNotification);
+    const keepAlive = setInterval(() => res.write(": keep-alive\\n\\n"), 25000);
+    req.on("close", async () => {
+      clearInterval(keepAlive);
+      if (client) {
+        client.removeListener("notification", onNotification);
+        await client.query("UNLISTEN nexora_admin_updates").catch(() => {});
+        client.release();
+        client = null;
+      }
+    });
+  } catch (error) {
+    if (client) client.release();
+    console.error("Admin realtime stream:", error);
+    if (!res.headersSent) res.status(503).end();
+    else res.end();
+  }
+});
 
 router.get("/overview", async (req, res) => {
   try {
