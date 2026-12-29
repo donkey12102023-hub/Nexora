@@ -10,6 +10,7 @@ const transactionRoutes=require("./routes/transactions");
 const categoryRoutes=require("./routes/categories");
 const goalRoutes=require("./routes/goals");
 const settingsRoutes=require("./routes/settings");
+const statementRoutes=require("./routes/statements");
 if(!process.env.SESSION_SECRET)throw new Error("A variável SESSION_SECRET não foi configurada.");
 const app=express();
 app.disable("x-powered-by");
@@ -29,6 +30,7 @@ app.use("/api/transactions",transactionRoutes);
 app.use("/api/categories",categoryRoutes);
 app.use("/api/goals",goalRoutes);
 app.use("/api/settings",settingsRoutes);
+app.use("/api/statements",statementRoutes);
 app.get("/api/health",async(req,res)=>{
   try{await pool.query("SELECT 1");res.json({status:"ok",database:"connected"});}
   catch(error){console.error("Health check database error:",error);res.status(503).json({status:"error",database:"disconnected"});}
