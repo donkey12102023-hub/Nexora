@@ -32,6 +32,28 @@ app.use((req,res,next)=>{
   return clientSession(req,res,next);
 });
 app.use("/api/admin",adminSession);
+
+// Diagnóstico temporário de autenticação: não registra senhas, cookies ou IDs de sessão.
+app.use((req,res,next)=>{
+  const watched=["/api/auth/login","/api/auth/me","/api/dashboard","/api/categories"];
+  if(!watched.includes(req.path))return next();
+  const started=Date.now();
+  res.on("finish",()=>{
+    const cookieHeader=req.headers.cookie||"";
+    const setCookie=res.getHeader("Set-Cookie");
+    console.log("[AUTH_DIAG]",JSON.stringify({
+      method:req.method,
+      path:req.path,
+      status:res.statusCode,
+      clientCookieReceived:cookieHeader.split(";").some(part=>part.trim().startsWith("connect.sid=")),
+      sessionLoaded:Boolean(req.session),
+      userLoaded:Boolean(req.session&&req.session.user),
+      sessionCookieSet:Boolean(setCookie),
+      durationMs:Date.now()-started
+    }));
+  });
+  next();
+});
 app.use(express.static(path.join(__dirname,"../../frontend"),{etag:true,maxAge:0}));
 app.use("/api/auth",authRoutes);
 app.use("/api/dashboard",dashboardRoutes);
