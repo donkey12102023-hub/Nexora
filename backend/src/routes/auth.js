@@ -246,7 +246,7 @@ router.post("/logout", (req, res) => {
             });
         }
 
-        res.clearCookie("nexora.sid", {
+        res.clearCookie("connect.sid", {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
             sameSite: "lax",
