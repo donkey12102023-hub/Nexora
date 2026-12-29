@@ -88,7 +88,7 @@ router.get("/events", async (req, res) => {
       if (msg.channel === "nexora_admin_updates") res.write("data: " + msg.payload + "\n\n");
     };
     client.on("notification", onNotification);
-    const keepAlive = setInterval(() => res.write(": keep-alive\\n\\n"), 25000);
+    const keepAlive = setInterval(() => res.write(": keep-alive\n\n"), 25000);
     req.on("close", async () => {
       clearInterval(keepAlive);
       if (client) {
