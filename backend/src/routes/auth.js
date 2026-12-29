@@ -11,7 +11,8 @@ function publicUser(user) {
         business_id: user.business_id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        business_name: user.business_name || null
     };
 }
 
@@ -132,6 +133,8 @@ router.post("/register", async (req, res) => {
             [businessId, cleanName, cleanEmail, passwordHash]
         );
 
+        userResult.rows[0].business_name = cleanBusiness;
+
         await client.query(
             `INSERT INTO business_settings (business_id)
              VALUES ($1)`,
@@ -182,10 +185,10 @@ router.post("/login", async (req, res) => {
 
     try {
         const result = await pool.query(
-            `SELECT id, business_id, name, email,
-                    password_hash, role, is_active
-             FROM users
-             WHERE email = $1`,
+            `SELECT u.id, u.business_id, u.name, u.email,
+                    u.password_hash, u.role, u.is_active, b.name AS business_name
+             FROM users u JOIN businesses b ON b.id = u.business_id
+             WHERE u.email = $1`,
             [email.trim().toLowerCase()]
         );
 
