@@ -21,7 +21,7 @@ router.get("/", requireAuth, async (req, res) => {
       pool.query(`
         WITH months AS (
           SELECT date_trunc('month', CURRENT_DATE) - (n * INTERVAL '1 month') AS month_start
-          FROM generate_series(5,0,-1) AS n
+          FROM generate_series(5,0,-1) AS g(n)
         )
         SELECT to_char(m.month_start,'YYYY-MM') AS month,
           COALESCE(SUM(t.amount) FILTER (WHERE t.type='income' AND t.status='paid'),0) AS income,
