@@ -17,7 +17,6 @@ app.set("trust proxy",1);
 app.use(express.json({limit:"100kb"}));
 app.use(express.urlencoded({extended:true,limit:"100kb"}));
 app.use(session({
-  name:"nexora.sid",
   store:new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true}),
   secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,
   cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}
