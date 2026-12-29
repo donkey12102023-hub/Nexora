@@ -44,19 +44,28 @@ app.use((req,res,next)=>{
     const cookieHeader=req.headers.cookie||"";
     const cookieParts=cookieHeader.split(";").map(part=>part.trim()).filter(Boolean);
     const clientCookies=cookieParts.filter(part=>part.startsWith("connect.sid="));
-    const sessionFingerprint=req.sessionID
-      ? crypto.createHash("sha256").update(req.sessionID).digest("hex").slice(0,12)
+    const cookieValue=clientCookies[0]?.slice("connect.sid=".length)||"";
+    const setCookieHeader=res.getHeader("Set-Cookie");
+    const setCookieLine=Array.isArray(setCookieHeader)?setCookieHeader.find(value=>value.startsWith("connect.sid=")):setCookieHeader;
+    const setCookieValue=typeof setCookieLine==="string"&&setCookieLine.startsWith("connect.sid=")
+      ? setCookieLine.slice("connect.sid=".length).split(";")[0]
+      : "";
+    const fingerprint=value=>value
+      ? crypto.createHash("sha256").update(value).digest("hex").slice(0,12)
       : null;
+    const sessionFingerprint=fingerprint(req.sessionID);
     console.log("[AUTH_DIAG]",JSON.stringify({
       method:req.method,
       path:originalUrl,
       status:res.statusCode,
       clientCookieReceived:clientCookies.length>0,
       clientCookieCount:clientCookies.length,
+      clientCookieFingerprint:fingerprint(cookieValue),
       sessionFingerprint,
+      setCookieFingerprint:fingerprint(setCookieValue),
       sessionLoaded:Boolean(req.session),
       userLoaded:Boolean(req.session&&req.session.user),
-      sessionCookieSet:Boolean(res.getHeader("Set-Cookie")),
+      sessionCookieSet:Boolean(setCookieValue),
       durationMs:Date.now()-started
     }));
   });
