@@ -3,6 +3,7 @@ const express=require("express");
 const session=require("express-session");
 const pgSession=require("connect-pg-simple")(session);
 const path=require("path");
+const crypto=require("crypto");
 const pool=require("./config/db");
 const authRoutes=require("./routes/auth");
 const dashboardRoutes=require("./routes/dashboard");
@@ -38,17 +39,24 @@ app.use((req,res,next)=>{
   const watched=["/api/auth/login","/api/auth/me","/api/dashboard","/api/categories"];
   if(!watched.includes(req.path))return next();
   const started=Date.now();
+  const originalUrl=req.originalUrl;
   res.on("finish",()=>{
     const cookieHeader=req.headers.cookie||"";
-    const setCookie=res.getHeader("Set-Cookie");
+    const cookieParts=cookieHeader.split(";").map(part=>part.trim()).filter(Boolean);
+    const clientCookies=cookieParts.filter(part=>part.startsWith("connect.sid="));
+    const sessionFingerprint=req.sessionID
+      ? crypto.createHash("sha256").update(req.sessionID).digest("hex").slice(0,12)
+      : null;
     console.log("[AUTH_DIAG]",JSON.stringify({
       method:req.method,
-      path:req.path,
+      path:originalUrl,
       status:res.statusCode,
-      clientCookieReceived:cookieHeader.split(";").some(part=>part.trim().startsWith("connect.sid=")),
+      clientCookieReceived:clientCookies.length>0,
+      clientCookieCount:clientCookies.length,
+      sessionFingerprint,
       sessionLoaded:Boolean(req.session),
       userLoaded:Boolean(req.session&&req.session.user),
-      sessionCookieSet:Boolean(setCookie),
+      sessionCookieSet:Boolean(res.getHeader("Set-Cookie")),
       durationMs:Date.now()-started
     }));
   });
