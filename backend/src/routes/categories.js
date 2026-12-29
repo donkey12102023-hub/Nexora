@@ -2,7 +2,7 @@ const express=require("express");
 const pool=require("../config/db");
 const requireAuth=require("../middleware/auth");
 const router=express.Router();
-function validId(value){return /^\\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
+function validId(value){return /^\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
 
 router.get("/",requireAuth,async(req,res)=>{
   try{
