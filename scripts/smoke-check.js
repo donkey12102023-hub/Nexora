@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const root = path.resolve(__dirname, "..");
+// Automated static verification for the Nexora release branch.\nconst root = path.resolve(__dirname, "..");
 const files = [
   "backend/src/server.js",
   "backend/src/config/db.js",
