@@ -58,7 +58,24 @@ router.post("/upload",requireAuth,(req,res,next)=>upload.single("statement")(req
   });
   const responseText=await response.text();
   let result;
-  try{result=JSON.parse(responseText);}catch{throw new Error("O serviço do Google retornou uma resposta inesperada.");}
+  try {
+   result = JSON.parse(responseText);
+  } catch {
+   const contentType = response.headers.get("content-type") || "desconhecido";
+   let finalHost = "desconhecido";
+   try { finalHost = new URL(response.url).hostname; } catch {}
+   const titleMatch = responseText.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+   const pageTitle = titleMatch
+    ? titleMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 100)
+    : "sem título";
+   console.error("Resposta não JSON do Apps Script:", {
+    status: response.status,
+    contentType,
+    finalHost,
+    pageTitle
+   });
+   throw new Error("O serviço do Google retornou uma resposta inesperada.");
+  }
   if(!response.ok||result.success!==true)throw new Error(result.error||"O Google não confirmou o envio do e-mail.");
 
   recent.push(now);attempts.set(key,recent);
