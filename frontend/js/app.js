@@ -12,7 +12,7 @@ async function api(url,options={}){
  return data;
 }
 function message(el,text,success=false){el.textContent=text;el.classList.toggle("success",success)}
-function showAuth(){currentUser=null;$("#authScreen").classList.remove("hidden");$("#appScreen").classList.add("hidden");$("#sidebar")?.classList.remove("open")}
+function showAuth(){currentUser=null;$("#authScreen").classList.remove("hidden");$("#appScreen").classList.add("hidden");$("#sidebar")?.classList.remove("open");$("#loginForm").classList.remove("hidden");$("#registerForm").classList.add("hidden");$("#authTitle").textContent="Bem-vindo de volta";$("#authSubtitle").textContent="Acesse seu painel e acompanhe a saúde financeira do seu comércio.";$("#authSwitchText").textContent="Ainda não tem uma conta?";$("#toggleAuth").textContent="Criar conta"}
 function showApp(user){
  currentUser=user;$("#authScreen").classList.add("hidden");$("#appScreen").classList.remove("hidden");
  const first=(user.name||"U").trim().charAt(0).toUpperCase();
