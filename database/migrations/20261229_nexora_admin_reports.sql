@@ -21,3 +21,35 @@ CREATE INDEX IF NOT EXISTS financial_reports_business_status_idx
 ALTER TABLE public.financial_reports ENABLE ROW LEVEL SECURITY;
 -- A aplicação acessa esta tabela exclusivamente pelo backend com a conexão PostgreSQL.
 -- Não habilitar acesso público/anon via PostgREST.
+
+-- Notify connected admin browsers immediately after committed changes.
+CREATE OR REPLACE FUNCTION public.notify_nexora_admin_update()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM pg_notify('nexora_admin_updates',
+    json_build_object('table', TG_TABLE_NAME, 'operation', TG_OP)::text);
+  RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS nexora_admin_businesses_changed ON public.businesses;
+CREATE TRIGGER nexora_admin_businesses_changed
+AFTER INSERT OR UPDATE OR DELETE ON public.businesses
+FOR EACH ROW EXECUTE FUNCTION public.notify_nexora_admin_update();
+
+DROP TRIGGER IF EXISTS nexora_admin_transactions_changed ON public.transactions;
+CREATE TRIGGER nexora_admin_transactions_changed
+AFTER INSERT OR UPDATE OR DELETE ON public.transactions
+FOR EACH ROW EXECUTE FUNCTION public.notify_nexora_admin_update();
+
+DROP TRIGGER IF EXISTS nexora_admin_reports_changed ON public.financial_reports;
+CREATE TRIGGER nexora_admin_reports_changed
+AFTER INSERT OR UPDATE OR DELETE ON public.financial_reports
+FOR EACH ROW EXECUTE FUNCTION public.notify_nexora_admin_update();
+
+DROP TRIGGER IF EXISTS nexora_admin_audit_changed ON public.audit_logs;
+CREATE TRIGGER nexora_admin_audit_changed
+AFTER INSERT ON public.audit_logs
+FOR EACH ROW EXECUTE FUNCTION public.notify_nexora_admin_update();
