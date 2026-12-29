@@ -15,3 +15,14 @@
 .field-hint{margin-top:10px;color:var(--muted);font-size:11px;line-height:1.5}
 .form-feedback{min-height:18px;margin-top:12px;color:var(--red);font-size:12px}
 .form-feedback.success{color:var(--green)}
+
+/* Envio de extratos bancários */
+.statement-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,.8fr);gap:15px;align-items:start}
+#statementFile{display:block;width:100%;min-height:48px;padding:10px;border:1px dashed #bdb3d4;border-radius:8px;background:#faf9fd;color:var(--ink)}
+.statement-privacy{margin-top:18px;padding:14px;border:1px solid #e9e3f4;border-radius:9px;background:#faf8ff}
+.statement-privacy strong,.statement-info h3{font-size:12px}
+.statement-privacy p,.statement-info p{font-size:11px;line-height:1.6;color:var(--muted);margin-top:7px}
+.statement-consent{display:flex!important;align-items:flex-start;gap:9px;line-height:1.5;font-size:11px!important;font-weight:500!important;margin:17px 0!important}
+.statement-consent input{width:16px;height:16px;flex:0 0 16px;margin-top:1px}
+.statement-info{padding:20px}.statement-info h3{margin-top:15px}.statement-info>strong{display:block;margin-top:7px;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:760px){.statement-layout{grid-template-columns:1fr}}
