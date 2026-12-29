@@ -50,6 +50,7 @@ router.post("/login", async (req, res) => {
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   const admins = configuredAdmins();
   if (!admins.length) return res.status(503).json({ error: "Acesso administrativo ainda não foi configurado." });
+  if (blockedLogin(req, email)) return res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente." });
   const account = admins.find((a) => a.email === email);
   const valid = account && password && await bcrypt.compare(password, account.hash).catch(() => false);
   if (!valid) { recordLoginFailure(req, email); return res.status(401).json({ error: "E-mail ou senha incorretos." }); }
