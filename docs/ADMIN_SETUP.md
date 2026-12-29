@@ -31,7 +31,7 @@ Antes de executar a migração `database/migrations/20261229_nexora_admin_report
 - Criação, edição e publicação de relatórios individuais.
 - Exibição dos relatórios publicados na área do respectivo cliente.
 - Registro de criação, alteração e publicação no histórico `audit_logs`.
-- Atualização automática do painel administrativo por consulta periódica.
+- Sincronização ao vivo entre sócios via PostgreSQL LISTEN/NOTIFY e Server-Sent Events, com fallback de consulta periódica.
 
 ## Publicação
 
