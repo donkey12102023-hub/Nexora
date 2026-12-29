@@ -52,7 +52,8 @@ router.post("/login", async (req, res) => {
   if (!admins.length) return res.status(503).json({ error: "Acesso administrativo ainda não foi configurado." });
   const account = admins.find((a) => a.email === email);
   const valid = account && password && await bcrypt.compare(password, account.hash).catch(() => false);
-  if (!valid) { recordLoginFailure(req, email); return res.status(401).json({ error: "E-mail ou senha incorretos." }); }\n  loginFailures.delete(loginKey(req, email));
+  if (!valid) { recordLoginFailure(req, email); return res.status(401).json({ error: "E-mail ou senha incorretos." }); }
+  loginFailures.delete(loginKey(req, email));
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: "Não foi possível iniciar a sessão." });
     req.session.admin = { email: account.email };
