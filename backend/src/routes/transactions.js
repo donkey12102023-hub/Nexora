@@ -27,6 +27,10 @@ router.post("/",requireAuth,async(req,res)=>{
   }
   if(categoryId!==null&&(!Number.isSafeInteger(categoryId)||categoryId<=0))return res.status(400).json({error:"Categoria inválida."});
   try{
+    if(categoryId!==null){
+      const category=await pool.query("SELECT id FROM financial_categories WHERE id=$1 AND business_id=$2 AND kind=$3 AND is_active=true",[categoryId,req.session.user.business_id,type]);
+      if(!category.rowCount)return res.status(400).json({error:"Selecione uma categoria ativa do mesmo tipo da transação."});
+    }
     const result=await pool.query(`INSERT INTO transactions
       (business_id,description,type,amount,transaction_date,competence_date,status,paid_at,category_id,created_by)
       VALUES($1,$2,$3,$4,$5,$5,$6,CASE WHEN $6='paid' THEN NOW() ELSE NULL END,$7,$8)
