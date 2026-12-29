@@ -23,7 +23,7 @@ app.use("/api",(req,res,next)=>{res.setHeader("Cache-Control","no-store");next()
 const sessionStore=new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true});
 const sessionOptions={store:sessionStore,secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}};
 app.use(session(sessionOptions));
-app.use("/api/admin",session({ ...sessionOptions, name:"nexora.admin.sid", cookie:{...sessionOptions.cookie,path:"/api/admin"} }));
+app.use("/api/admin",session({ ...sessionOptions, name:"nexora.admin.sid", cookie:{...sessionOptions.cookie,path:"/api/admin",maxAge:1000*60*60*8} }));
 app.use(express.static(path.join(__dirname,"../../frontend"),{etag:true,maxAge:0}));
 app.use("/api/auth",authRoutes);
 app.use("/api/dashboard",dashboardRoutes);
