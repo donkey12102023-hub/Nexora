@@ -1,7 +1,7 @@
 name: Nexora verification
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "admin-nexora-development"]
   pull_request:
     branches: [main]
 jobs:
