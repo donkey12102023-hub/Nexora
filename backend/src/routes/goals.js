@@ -20,7 +20,7 @@ router.post("/",requireAuth,async(req,res)=>{
   if(!name||name.length>120||!Number.isFinite(target)||target<=0||!validMoney(current)||current>target){
     return res.status(400).json({error:"Confira o nome e os valores da meta. O progresso não pode superar o objetivo."});
   }
-  if(deadline&&!/^\d{4}-\d{2}-\d{2}$/.test(deadline))return res.status(400).json({error:"Data limite inválida."});
+  if(deadline&&!validDate(deadline))return res.status(400).json({error:"Data limite inválida."});
   try{
     const result=await pool.query(`INSERT INTO financial_goals(business_id,name,description,target_amount,current_amount,deadline)
       VALUES($1,$2,$3,$4,$5,$6) RETURNING id,name,description,target_amount,current_amount,deadline,status`,
