@@ -11,6 +11,8 @@ const categoryRoutes=require("./routes/categories");
 const goalRoutes=require("./routes/goals");
 const settingsRoutes=require("./routes/settings");
 const statementRoutes=require("./routes/statements");
+const adminRoutes=require("./routes/admin");
+const reportRoutes=require("./routes/reports");
 if(!process.env.SESSION_SECRET)throw new Error("A variável SESSION_SECRET não foi configurada.");
 const app=express();
 app.disable("x-powered-by");
@@ -18,11 +20,10 @@ app.set("trust proxy",1);
 app.use(express.json({limit:"100kb"}));
 app.use(express.urlencoded({extended:true,limit:"100kb"}));
 app.use("/api",(req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
-app.use(session({
-  store:new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true}),
-  secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,
-  cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}
-}));
+const sessionStore=new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true});
+const sessionOptions={store:sessionStore,secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}};
+app.use(session(sessionOptions));
+app.use("/api/admin",session({ ...sessionOptions, name:"nexora.admin.sid", cookie:{...sessionOptions.cookie,path:"/api/admin",maxAge:1000*60*60*8} }));
 app.use(express.static(path.join(__dirname,"../../frontend"),{etag:true,maxAge:0}));
 app.use("/api/auth",authRoutes);
 app.use("/api/dashboard",dashboardRoutes);
@@ -31,11 +32,14 @@ app.use("/api/categories",categoryRoutes);
 app.use("/api/goals",goalRoutes);
 app.use("/api/settings",settingsRoutes);
 app.use("/api/statements",statementRoutes);
+app.use("/api/admin",adminRoutes);
+app.use("/api/reports",reportRoutes);
 app.get("/api/health",async(req,res)=>{
   try{await pool.query("SELECT 1");res.json({status:"ok",database:"connected"});}
   catch(error){console.error("Health check database error:",error);res.status(503).json({status:"error",database:"disconnected"});}
 });
 app.use("/api",(req,res)=>res.status(404).json({error:"Rota de API não encontrada."}));
+app.get("/admin", (req,res)=>res.sendFile(path.join(__dirname,"../../frontend/admin/index.html")));
 app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"../../frontend/index.html")));
 app.use((error,req,res,next)=>{
   console.error("Unhandled request error:",error);
