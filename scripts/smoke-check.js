@@ -14,6 +14,7 @@ const files = [
   "backend/src/routes/categories.js",
   "backend/src/routes/goals.js",
   "backend/src/routes/settings.js",
+  "backend/src/routes/statements.js",
   "frontend/js/app.js"
 ];
 
@@ -35,7 +36,7 @@ for (const asset of ["css/style.css", "js/app.js"]) {
   if (!fs.existsSync(path.join(root, "frontend", asset))) throw new Error("Asset ausente: " + asset);
 }
 const server = fs.readFileSync(path.join(root, "backend/src/server.js"), "utf8");
-for (const route of ["auth", "dashboard", "transactions", "categories", "goals", "settings"]) {
+for (const route of ["auth", "dashboard", "transactions", "categories", "goals", "settings", "statements"]) {
   if (!server.includes(`"/api/${route}"`)) throw new Error("Rota não registrada: " + route);
 }
 console.log("Nexora smoke-check: sintaxe, IDs, assets e rotas verificados.");
