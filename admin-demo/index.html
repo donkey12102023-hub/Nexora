@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#21183d">
+  <title>Nexora | Painel administrativo — Demonstração</title>
+  <link rel="stylesheet" href="admin-demo.css">
+  <script src="admin-demo.js" defer></script>
+</head>
+<body>
+  <div id="loginView" class="login-screen">
+    <form id="loginForm" class="login-card">
+      <div class="brand">NEXORA <span>ADMIN</span></div>
+      <p class="eyebrow">AMBIENTE DE DEMONSTRAÇÃO</p>
+      <h1>Painel administrativo</h1>
+      <p class="login-copy">Explore as funções do painel usando somente dados fictícios. Nenhuma informação será enviada ao site ou ao banco de produção.</p>
+      <button type="submit" class="primary full">Entrar na demonstração</button>
+      <p class="demo-note">Acesso de demonstração. Não use dados reais.</p>
+    </form>
+  </div>
+
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div><div class="brand">NEXORA <span>ADMIN</span></div><p class="eyebrow side-label">PAINEL INTERNO</p></div>
+      <nav>
+        <button class="nav active" data-view="overview"><span>▦</span> Visão geral</button>
+        <button class="nav" data-view="clients"><span>♙</span> Clientes</button>
+        <button class="nav" data-view="reports"><span>▤</span> Relatórios</button>
+      </nav>
+      <div class="side-bottom">
+        <div class="demo-pill"><i></i> Modo demonstração</div>
+        <button id="exitBtn" class="logout">Sair da demonstração</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><p class="eyebrow">NEXORA / ADMINISTRAÇÃO</p><h1 id="pageTitle">Visão geral</h1></div>
+        <div class="top-actions"><span class="demo-tag">DADOS FICTÍCIOS</span><span id="todayLabel"></span></div>
+      </header>
+
+      <section id="overviewView" class="view">
+        <div class="welcome"><div><p class="eyebrow">RESUMO OPERACIONAL</p><h2>Visão geral da operação</h2><p>Acompanhe os comércios, lançamentos e relatórios cadastrados.</p></div><div class="welcome-mark">N</div></div>
+        <div class="stats">
+          <article class="stat-card"><span>Comércios cadastrados</span><strong id="clientCount">0</strong><small>Clientes de demonstração</small></article>
+          <article class="stat-card"><span>Lançamentos registrados</span><strong id="transactionCount">0</strong><small>Receitas e despesas</small></article>
+          <article class="stat-card"><span>Relatórios publicados</span><strong id="reportCount">0</strong><small>Visíveis na conta do cliente</small></article>
+        </div>
+        <div class="panel"><div class="panel-heading"><div><p class="eyebrow">MOVIMENTAÇÃO</p><h2>Atividade recente</h2></div><span class="subtle">Neste ambiente de teste</span></div><div id="recentActivity" class="activity-list"></div></div>
+      </section>
+
+      <section id="clientsView" class="view hidden">
+        <div class="section-intro"><div><p class="eyebrow">CARTEIRA</p><h2>Comércios cadastrados</h2><p>Selecione um comércio para consultar e atualizar os dados de exemplo.</p></div><span id="clientTotal" class="count-chip"></span></div>
+        <div class="toolbar"><input id="clientSearch" type="search" placeholder="Buscar por comércio, e-mail ou segmento"><button id="searchBtn" class="primary">Buscar</button></div>
+        <div id="clientList" class="client-grid"></div>
+      </section>
+
+      <section id="clientDetailView" class="view hidden">
+        <button id="backClients" class="back-link">← Voltar aos clientes</button>
+        <div class="client-banner"><div class="avatar" id="detailAvatar">C</div><div><p class="eyebrow">CADASTRO DO COMÉRCIO</p><h2 id="detailName">Comércio</h2><p id="detailMeta"></p></div><span class="demo-tag">DEMONSTRAÇÃO</span></div>
+        <div class="panel"><div class="panel-heading"><div><p class="eyebrow">MOVIMENTAÇÕES</p><h2>Lançamentos financeiros</h2></div><button id="newTransaction" class="primary">+ Adicionar lançamento</button></div><div id="transactionList"></div></div>
+        <div class="panel"><div class="panel-heading"><div><p class="eyebrow">ENTREGÁVEIS</p><h2>Relatórios financeiros</h2></div><button id="newReport" class="primary">+ Criar relatório</button></div><div id="clientReports"></div></div>
+        <div class="panel"><div class="panel-heading"><div><p class="eyebrow">RASTREABILIDADE</p><h2>Histórico de alterações</h2></div></div><div id="auditList"></div></div>
+      </section>
+
+      <section id="reportsView" class="view hidden">
+        <div class="section-intro"><div><p class="eyebrow">ANÁLISES</p><h2>Relatórios dos clientes</h2><p>Consulte os rascunhos e os relatórios publicados.</p></div></div>
+        <div id="allReports" class="report-grid"></div>
+      </section>
+      <footer>Versão de demonstração da Nexora · As alterações ficam somente neste navegador.</footer>
+    </main>
+  </div>
+
+  <dialog id="transactionDialog"><form id="transactionForm" class="dialog-form">
+    <div class="dialog-head"><div><p class="eyebrow">MOVIMENTAÇÃO FINANCEIRA</p><h2 id="transactionDialogTitle">Novo lançamento</h2></div><button type="button" class="close" data-close>×</button></div>
+    <input type="hidden" id="transactionId">
+    <label for="txDescription">Descrição</label><input id="txDescription" maxlength="180" required placeholder="Ex.: Compra de mercadorias">
+    <div class="two"><div><label for="txType">Tipo</label><select id="txType"><option value="income">Receita</option><option value="expense">Despesa</option></select></div><div><label for="txStatus">Situação</label><select id="txStatus"><option value="paid">Confirmada</option><option value="pending">Pendente</option><option value="cancelled">Cancelada</option></select></div></div>
+    <div class="two"><div><label for="txAmount">Valor (R$)</label><input id="txAmount" type="number" min="0.01" step="0.01" required></div><div><label for="txDate">Data</label><input id="txDate" type="date" required></div></div>
+    <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancelar</button><button type="submit" class="primary">Salvar lançamento</button></div><p id="txMessage" class="message"></p>
+  </form></dialog>
+
+  <dialog id="reportDialog"><form id="reportForm" class="dialog-form">
+    <div class="dialog-head"><div><p class="eyebrow">ANÁLISE FINANCEIRA</p><h2 id="reportDialogTitle">Criar relatório</h2></div><button type="button" class="close" data-close>×</button></div>
+    <input type="hidden" id="reportId">
+    <label for="reportTitle">Título do relatório</label><input id="reportTitle" maxlength="180" required placeholder="Ex.: Análise financeira — Novembro">
+    <div class="two"><div><label for="periodStart">Início do período</label><input id="periodStart" type="date"></div><div><label for="periodEnd">Fim do período</label><input id="periodEnd" type="date"></div></div>
+    <label for="reportContent">Análise e observações</label><textarea id="reportContent" rows="8" maxlength="50000" required placeholder="Escreva aqui a análise financeira do comércio..."></textarea>
+    <div class="dialog-actions"><button type="button" class="secondary" data-close>Cancelar</button><button type="submit" class="primary">Salvar relatório</button></div><p id="reportMessage" class="message"></p>
+  </form></dialog>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>
