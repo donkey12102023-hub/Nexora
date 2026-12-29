@@ -46,7 +46,7 @@ function renderDashboard(){
  $("#revenueGoalValue").textContent=target?money(target):"Não definida";$("#revenueGoalBar").style.width=pct+"%";
  $("#revenueGoalText").textContent=target?Math.round(pct)+"% da meta alcançada":"Defina sua meta mensal nas configurações";
  renderCashFlow($("#cashFlowChart"),dashboardData.cashFlow);renderCategoryChart($("#categoryChart"),dashboardData.expenseCategories);
- renderRecent(dashboardData.recentTransactions);renderDashboardGoals(dashboardData.goals);
+ renderRecent(dashboardData.recentTransactions);renderDashboardGoals(dashboardData.goals);if(!$("#reportsPage").classList.contains("hidden"))renderReports();
 }
 function renderCashFlow(container,rows){
  container.replaceChildren();if(!rows?.length){container.innerHTML='<p class="empty-state">Ainda não há movimentações suficientes para o gráfico.</p>';return}
@@ -71,7 +71,7 @@ function renderDashboardGoals(rows){
 }
 function fillCategorySelect(){
  const select=$("#transactionCategory");if(!select)return;const previous=select.value;select.replaceChildren(new Option("Sem categoria",""));
- categories.filter(c=>c.is_active).forEach(c=>select.add(new Option((c.kind==="income"?"Receita · ":"Despesa · ")+c.name,c.id)));
+ categories.filter(c=>c.is_active&&c.kind===$("#type")?.value).forEach(c=>select.add(new Option(c.name,c.id)));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
 async function loadTransactions(){
@@ -101,11 +101,12 @@ async function toggleCategory(id,is_active){try{await api("/categories/"+id,{met
 async function loadGoals(){
  try{const rows=await api("/goals");const box=$("#goalList");box.replaceChildren();if(!rows.length){box.innerHTML='<p class="empty-state">Nenhuma meta cadastrada.</p>';return}
  rows.forEach(g=>{const pct=Math.min(100,Number(g.current_amount)/Number(g.target_amount)*100);const row=document.createElement("div");row.className="goal-row";const top=document.createElement("div");top.className="goal-row-top";const name=document.createElement("strong");name.textContent=g.name;const percent=document.createElement("span");percent.textContent=Math.round(pct)+"% · "+(g.status==="active"?"Em andamento":g.status==="completed"?"Concluída":"Arquivada");top.append(name,percent);const track=document.createElement("div");track.className="progress-track";const fill=document.createElement("i");fill.style.width=pct+"%";track.append(fill);const small=document.createElement("small");small.textContent=money(g.current_amount)+" de "+money(g.target_amount)+(g.deadline?" · Prazo: "+dateLabel(g.deadline):"");row.append(top,track,small);
-  if(g.status==="active"){const actions=document.createElement("div");actions.className="goal-actions";const input=document.createElement("input");input.type="number";input.min="0";input.step=".01";input.value=g.current_amount;input.setAttribute("aria-label","Progresso da meta "+g.name);const save=document.createElement("button");save.className="small-button";save.textContent="Atualizar progresso";save.addEventListener("click",()=>updateGoal(g.id,input.value));const archive=document.createElement("button");archive.className="small-button";archive.textContent="Arquivar";archive.addEventListener("click",()=>updateGoal(g.id,g.current_amount,"archived"));actions.append(input,save,archive);row.append(actions)}
+  if(g.status==="active"){const actions=document.createElement("div");actions.className="goal-actions";const input=document.createElement("input");input.type="number";input.min="0";input.step=".01";input.value=g.current_amount;input.setAttribute("aria-label","Progresso da meta "+g.name);const save=document.createElement("button");save.className="small-button";save.textContent="Atualizar progresso";save.addEventListener("click",()=>updateGoal(g.id,input.value));const archive=document.createElement("button");archive.className="small-button";archive.textContent="Arquivar";archive.addEventListener("click",()=>updateGoal(g.id,g.current_amount,"archived"));const remove=document.createElement("button");remove.className="small-button danger";remove.textContent="Excluir";remove.addEventListener("click",()=>deleteGoal(g.id));actions.append(input,save,archive,remove);row.append(actions)}
   box.append(row)
  });
  }catch(e){message($("#appMessage"),e.message)}
 }
+async function deleteGoal(id){if(!confirm("Deseja excluir esta meta?"))return;try{await api("/goals/"+id,{method:"DELETE"});message($("#appMessage"),"Meta excluída.",true);await refreshAll();await loadGoals()}catch(e){message($("#appMessage"),e.message)}}
 async function updateGoal(id,current_amount,status="active"){try{await api("/goals/"+id,{method:"PATCH",body:JSON.stringify({current_amount:Number(current_amount),status})});message($("#appMessage"),"Meta atualizada.",true);await refreshAll();await loadGoals()}catch(e){message($("#appMessage"),e.message)}}
 async function loadSettings(){
  try{const d=await api("/settings");$("#settingsUser").textContent=d.user_name;$("#settingsEmail").textContent=d.email;$("#settingsBusiness").textContent=d.business_name;$("#settingsRole").textContent=d.role;$("#monthlyRevenueGoal").value=d.monthly_revenue_goal}
@@ -126,6 +127,9 @@ document.querySelectorAll("[data-quick-type]").forEach(b=>b.addEventListener("cl
 $("#transactionFilterType").addEventListener("change",loadTransactions);$("#transactionFilterStatus").addEventListener("change",loadTransactions);
 $("#logoutButton").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});showAuth();$("#loginPassword").value="";message($("#authMessage"),"Sessão encerrada.",true)}catch(e){message($("#appMessage"),e.message)}});
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#profileButton").addEventListener("click",()=>setPage("settings"));
+$(".notification-button").addEventListener("click",()=>{setPage("transactions");$("#transactionFilterStatus").value="pending";loadTransactions();message($("#appMessage"),"Exibindo transações pendentes.")});
+$("#type").addEventListener("change",fillCategorySelect);
 document.addEventListener("click",e=>{if(window.innerWidth<=760&&!$("#sidebar").contains(e.target)&&!$("#menuToggle").contains(e.target))$("#sidebar").classList.remove("open")});
 async function initialize(){try{const d=await api("/auth/me");showApp(d.user)}catch{showAuth()}}
 initialize();
