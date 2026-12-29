@@ -3,6 +3,25 @@ const bcrypt = require("bcryptjs");
 const pool = require("../config/db");
 const requireAdmin = require("../middleware/adminAuth");
 const router = express.Router();
+const loginFailures = new Map();
+function loginKey(req, email) { return String(req.ip || "unknown") + "|" + email; }
+function blockedLogin(req, email) {
+  const now = Date.now();
+  const key = loginKey(req, email);
+  const recent = (loginFailures.get(key) || []).filter((stamp) => now - stamp < 15 * 60 * 1000);
+  loginFailures.set(key, recent);
+  return recent.length >= 5;
+}
+function recordLoginFailure(req, email) {
+  const key = loginKey(req, email);
+  const recent = loginFailures.get(key) || [];
+  recent.push(Date.now());
+  loginFailures.set(key, recent);
+  if (loginFailures.size > 5000) {
+    const now = Date.now();
+    for (const [k, stamps] of loginFailures) if (!stamps.some((stamp) => now - stamp < 15 * 60 * 1000)) loginFailures.delete(k);
+  }
+}
 
 function configuredAdmins() {
   return [1, 2].map((n) => ({
@@ -33,7 +52,7 @@ router.post("/login", async (req, res) => {
   if (!admins.length) return res.status(503).json({ error: "Acesso administrativo ainda não foi configurado." });
   const account = admins.find((a) => a.email === email);
   const valid = account && password && await bcrypt.compare(password, account.hash).catch(() => false);
-  if (!valid) return res.status(401).json({ error: "E-mail ou senha incorretos." });
+  if (!valid) { recordLoginFailure(req, email); return res.status(401).json({ error: "E-mail ou senha incorretos." }); }\n  loginFailures.delete(loginKey(req, email));
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: "Não foi possível iniciar a sessão." });
     req.session.admin = { email: account.email };
@@ -195,14 +214,21 @@ router.post("/clients/:id/reports", async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ error: "Cliente inválido." });
   const { title, content, period_start, period_end } = req.body || {};
   if (typeof title !== "string" || !title.trim() || title.trim().length > 180 || typeof content !== "string" || content.length > 50000 || !validDate(period_start) || !validDate(period_end) || (period_start && period_end && period_end < period_start)) return res.status(400).json({ error: "Confira título, conteúdo e período." });
+  const client = await pool.connect();
   try {
-    const r = await pool.query(`INSERT INTO financial_reports (business_id,title,content,period_start,period_end,created_by_email,updated_by_email)
+    await client.query("BEGIN");
+    const r = await client.query(`INSERT INTO financial_reports (business_id,title,content,period_start,period_end,created_by_email,updated_by_email)
       SELECT id,$2,$3,$4,$5,$6,$6 FROM businesses WHERE id=$1
       RETURNING *`, [req.params.id,title.trim(),content,period_start||null,period_end||null,req.session.admin.email]);
-    if (!r.rowCount) return res.status(404).json({ error: "Cliente não encontrado." });
-    await pool.query("INSERT INTO audit_logs (business_id,user_id,action,entity_type,entity_id,details) VALUES ($1,NULL,'admin_create','report',$2,$3::jsonb)", [req.params.id,r.rows[0].id,JSON.stringify({actor_email:req.session.admin.email,new:{title:title.trim(),status:"draft"}})]);
+    if (!r.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Cliente não encontrado." }); }
+    await audit(client, Number(req.params.id), req.session.admin.email, "admin_create", "report", r.rows[0].id, { new: { title: title.trim(), content, period_start: period_start || null, period_end: period_end || null, status: "draft" } });
+    await client.query("COMMIT");
     res.status(201).json(r.rows[0]);
-  } catch (e) { if (e.code === "42P01") return res.status(503).json({ error: "A estrutura de relatórios ainda não foi instalada." }); console.error("Admin report create:",e); res.status(500).json({ error: "Não foi possível salvar o relatório." }); }
+  } catch (e) {
+    await client.query("ROLLBACK").catch(()=>{});
+    if (e.code === "42P01") return res.status(503).json({ error: "A estrutura de relatórios ainda não foi instalada." });
+    console.error("Admin report create:",e); res.status(500).json({ error: "Não foi possível salvar o relatório." });
+  } finally { client.release(); }
 });
 router.patch("/reports/:id", async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ error: "Relatório inválido." });
@@ -216,7 +242,7 @@ router.patch("/reports/:id", async (req, res) => {
     const updated = await client.query(`UPDATE financial_reports SET title=$1,content=$2,period_start=$3,period_end=$4,status=$5,
       updated_by_email=$6,updated_at=NOW(),published_at=CASE WHEN $5='published' THEN COALESCE(published_at,NOW()) ELSE NULL END
       WHERE id=$7 RETURNING *`, [title.trim(),content,period_start||null,period_end||null,status,req.session.admin.email,req.params.id]);
-    await audit(client, old.rows[0].business_id, req.session.admin.email, status==="published"?"admin_publish":"admin_update", "report", req.params.id, { old: {title:old.rows[0].title,status:old.rows[0].status}, new:{title:title.trim(),status} });
+    await audit(client, old.rows[0].business_id, req.session.admin.email, status==="published"?"admin_publish":"admin_update", "report", req.params.id, { old: {title:old.rows[0].title,content:old.rows[0].content,period_start:old.rows[0].period_start,period_end:old.rows[0].period_end,status:old.rows[0].status}, new:{title:title.trim(),content,period_start:period_start||null,period_end:period_end||null,status} });
     await client.query("COMMIT");
     res.json(updated.rows[0]);
   } catch (e) { await client.query("ROLLBACK").catch(()=>{}); console.error("Admin report update:",e); res.status(500).json({ error: "Não foi possível atualizar o relatório." }); }
