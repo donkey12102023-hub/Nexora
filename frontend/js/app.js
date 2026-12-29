@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const money=v=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const dateInput=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 let currentUser=null,dashboardData=null,categories=[];
-const pageNames={dashboard:"Visão geral",transactions:"Transações",categories:"Categorias",goals:"Metas financeiras",reports:"Relatórios",settings:"Configurações"};
+const pageNames={dashboard:"Visão geral",transactions:"Transações",categories:"Categorias",goals:"Metas financeiras",reports:"Relatórios",settings:"Configurações",statements:"Enviar extrato"};
 async function api(url,options={}){
  const headers={...(options.headers||{})};
  if(options.body&&!headers["Content-Type"])headers["Content-Type"]="application/json";
@@ -134,3 +134,10 @@ $("#type").addEventListener("change",fillCategorySelect);
 document.addEventListener("click",e=>{if(window.innerWidth<=760&&!$("#sidebar").contains(e.target)&&!$("#menuToggle").contains(e.target))$("#sidebar").classList.remove("open")});
 async function initialize(){try{const d=await api("/auth/me");showApp(d.user)}catch{showAuth()}}
 initialize();
+$("#statementForm").addEventListener("submit",async e=>{
+ e.preventDefault();const file=$("#statementFile").files[0],btn=e.submitter;
+ if(!file||!$("#statementConsent").checked)return;
+ btn.disabled=true;message($("#statementMessage"),"Enviando arquivo...");
+ try{const form=new FormData();form.append("statement",file);const response=await fetch("/api/statements/upload",{method:"POST",credentials:"same-origin",body:form});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Não foi possível enviar o arquivo.");$("#statementForm").reset();message($("#statementMessage"),data.message,true)}
+ catch(error){message($("#statementMessage"),error.message)}finally{btn.disabled=false}
+});
