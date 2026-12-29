@@ -162,7 +162,7 @@ router.post("/clients/:id/transactions", async (req, res) => {
     if (!exists.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Cliente não encontrado." }); }
     const inserted = await client.query(
       `INSERT INTO transactions (business_id,description,type,amount,transaction_date,competence_date,status,paid_at)
-       VALUES ($1,$2,$3,$4,$5,$5,$6,CASE WHEN $6='paid' THEN NOW() ELSE NULL END)
+       VALUES ($1,$2,$3,$4,$5,$5,$6,CASE WHEN $6::varchar='paid' THEN NOW() ELSE NULL END)
        RETURNING id,description,type,amount,transaction_date,status`,
       [req.params.id, description.trim(), type, value, transaction_date, status || "paid"]
     );
@@ -188,7 +188,7 @@ router.patch("/clients/:clientId/transactions/:id", async (req, res) => {
     if (!old.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Lançamento não encontrado." }); }
     const updated = await client.query(
       `UPDATE transactions SET description=$1,type=$2,amount=$3,transaction_date=$4,competence_date=$4,status=$5,
-       paid_at=CASE WHEN $5='paid' THEN COALESCE(paid_at,NOW()) ELSE NULL END,updated_at=NOW()
+       paid_at=CASE WHEN $5::varchar='paid' THEN COALESCE(paid_at,NOW()) ELSE NULL END,updated_at=NOW()
        WHERE id=$6 AND business_id=$7
        RETURNING id,description,type,amount,transaction_date,status`,
       [description.trim(), type, value, transaction_date, status, req.params.id, req.params.clientId]
