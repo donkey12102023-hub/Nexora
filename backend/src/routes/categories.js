@@ -2,6 +2,7 @@ const express=require("express");
 const pool=require("../config/db");
 const requireAuth=require("../middleware/auth");
 const router=express.Router();
+function validId(value){return /^\\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
 
 router.get("/",requireAuth,async(req,res)=>{
   try{
@@ -29,6 +30,7 @@ router.post("/",requireAuth,async(req,res)=>{
 });
 
 router.patch("/:id",requireAuth,async(req,res)=>{
+  if(!validId(req.params.id))return res.status(400).json({error:"Identificador de categoria inválido."});
   const active=req.body.is_active;
   if(typeof active!=="boolean")return res.status(400).json({error:"Estado da categoria inválido."});
   try{
