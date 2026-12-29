@@ -47,7 +47,7 @@ router.get("/me", requireAdmin, (req, res) => res.json({ admin: req.session.admi
 router.post("/logout", requireAdmin, (req, res) => {
   req.session.destroy((err) => {
     if (err) return res.status(500).json({ error: "Não foi possível encerrar a sessão." });
-    res.clearCookie("connect.sid", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/admin" });
+    res.clearCookie("nexora.admin.sid", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/admin" });
     res.json({ message: "Sessão encerrada." });
   });
 });
