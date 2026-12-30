@@ -25,6 +25,8 @@ function startSession(req, user, res, statusCode = 200) {
             });
         }
 
+        // Force the customer cookie to cover the full site, never only /api/admin.
+        req.session.cookie.path = "/";
         req.session.user = publicUser(user);
 
         req.session.save((saveError) => {
