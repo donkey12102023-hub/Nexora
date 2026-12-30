@@ -68,7 +68,7 @@ router.get("/me", requireAdmin, (req, res) => res.json({ admin: req.session.admi
 router.post("/logout", requireAdmin, (req, res) => {
   req.session.destroy((err) => {
     if (err) return res.status(500).json({ error: "Não foi possível encerrar a sessão." });
-    res.clearCookie("nexora.admin.sid", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/admin" });
+    res.clearCookie("nexora.admin.sid", { httpOnly: true, secure: "auto", sameSite: "lax", path: "/api/admin" });
     res.json({ message: "Sessão encerrada." });
   });
 });
@@ -88,7 +88,7 @@ router.get("/events", async (req, res) => {
       if (msg.channel === "nexora_admin_updates") res.write("data: " + msg.payload + "\n\n");
     };
     client.on("notification", onNotification);
-    const keepAlive = setInterval(() => res.write(": keep-alive\\n\\n"), 25000);
+    const keepAlive = setInterval(() => res.write(": keep-alive\n\n"), 25000);
     req.on("close", async () => {
       clearInterval(keepAlive);
       if (client) {

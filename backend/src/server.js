@@ -22,7 +22,7 @@ app.use(express.json({limit:"100kb"}));
 app.use(express.urlencoded({extended:true,limit:"100kb"}));
 app.use("/api",(req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 const sessionStore=new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true});
-const sessionOptions={store:sessionStore,secret:process.env.SESSION_SECRET,name:"nexora.client.sid",resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}};
+const sessionOptions={store:sessionStore,secret:process.env.SESSION_SECRET,name:"nexora.client.sid",resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:"auto",sameSite:"lax",path:"/",maxAge:1000*60*60*24*7}};
 const adminSessionOptions={...sessionOptions,name:"nexora.admin.sid",cookie:{...sessionOptions.cookie,path:"/api/admin",maxAge:1000*60*60*8}};
 // Cada requisição deve passar por apenas um middleware de sessão.
 // Isso evita que o cookie administrativo sobrescreva o cookie da sessão do cliente.
@@ -70,6 +70,10 @@ app.use((req,res,next)=>{
       sessionFingerprint,
       setCookieFingerprint:fingerprint(setCookieValue),
       cookieAttributes,
+      cookieAttributeValues:Object.fromEntries(clientSetCookie.split(";").slice(1).map(value=>value.trim()).filter(Boolean).map(value=>{const parts=value.split("=");return [parts[0].toLowerCase(),parts.length>1?parts.slice(1).join("="):true];})),
+      nodeEnv:process.env.NODE_ENV||null,
+      requestIsSecure:Boolean(req.secure),
+      forwardedProto:req.headers["x-forwarded-proto"]||null,
       sessionLoaded:Boolean(req.session),
       userLoaded:Boolean(req.session&&req.session.user),
       sessionCookieSet:Boolean(setCookieValue),
