@@ -1,8 +1,54 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const nodemailer = require("nodemailer");
 const pool = require("../config/db");
 const requireAdmin = require("../middleware/adminAuth");
 const router = express.Router();
+
+async function notifyPublishedReport(report) {
+  const host = String(process.env.SMTP_HOST || "").trim();
+  const user = String(process.env.SMTP_USER || "").trim();
+  const pass = String(process.env.SMTP_PASS || "");
+  if (!host || !user || !pass) return "not_configured";
+
+  try {
+    const recipients = await pool.query(
+      "SELECT email FROM users WHERE business_id=$1 AND is_active=true AND email IS NOT NULL AND email<>''",
+      [report.business_id]
+    );
+    const emails = [...new Set(recipients.rows.map((row) => String(row.email).trim().toLowerCase()).filter(Boolean))];
+    if (!emails.length) return "no_recipient";
+
+    const port = Number(process.env.SMTP_PORT || 587);
+    const secure = String(process.env.SMTP_SECURE || "").toLowerCase() === "true" || port === 465;
+    const transport = nodemailer.createTransport({
+      host, port, secure, auth: { user, pass },
+      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000
+    });
+    const appUrl = String(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "https://nexora-bzmc.onrender.com").replace(/\/$/, "");
+    await transport.sendMail({
+      from: process.env.SMTP_FROM || user,
+      to: emails,
+      subject: "Novo relatório financeiro disponível — Nexora",
+      text: [
+        "Olá!",
+        "",
+        "Um novo relatório financeiro foi publicado para o seu comércio na Nexora.",
+        "",
+        "Relatório: " + report.title,
+        report.period_start || report.period_end ? "Período: " + [report.period_start, report.period_end].filter(Boolean).join(" até ") : "",
+        "",
+        "Acesse sua conta para consultar o relatório:",
+        appUrl
+      ].filter(Boolean).join("\n")
+    });
+    transport.close();
+    return "sent";
+  } catch (error) {
+    console.error("Falha ao notificar publicação de relatório:", error.message);
+    return "failed";
+  }
+}
 const loginFailures = new Map();
 function loginKey(req, email) { return String(req.ip || "unknown") + "|" + email; }
 function blockedLogin(req, email) {
@@ -246,7 +292,10 @@ router.patch("/reports/:id", async (req, res) => {
       WHERE id=$7 RETURNING *`, [title.trim(),content,period_start||null,period_end||null,status,req.session.admin.email,req.params.id]);
     await audit(client, old.rows[0].business_id, req.session.admin.email, status==="published"?"admin_publish":"admin_update", "report", req.params.id, { old: {title:old.rows[0].title,content:old.rows[0].content,period_start:old.rows[0].period_start,period_end:old.rows[0].period_end,status:old.rows[0].status}, new:{title:title.trim(),content,period_start:period_start||null,period_end:period_end||null,status} });
     await client.query("COMMIT");
-    res.json(updated.rows[0]);
+    const emailNotification = status === "published" && old.rows[0].status !== "published"
+      ? await notifyPublishedReport(updated.rows[0])
+      : "not_sent";
+    res.json({ ...updated.rows[0], email_notification: emailNotification });
   } catch (e) { await client.query("ROLLBACK").catch(()=>{}); console.error("Admin report update:",e); res.status(500).json({ error: "Não foi possível atualizar o relatório." }); }
   finally { client.release(); }
 });

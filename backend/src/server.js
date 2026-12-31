@@ -3,7 +3,6 @@ const express=require("express");
 const session=require("express-session");
 const pgSession=require("connect-pg-simple")(session);
 const path=require("path");
-const crypto=require("crypto");
 const pool=require("./config/db");
 const authRoutes=require("./routes/auth");
 const dashboardRoutes=require("./routes/dashboard");
@@ -34,54 +33,6 @@ app.use((req,res,next)=>{
 });
 app.use("/api/admin",adminSession);
 
-// Diagnóstico temporário de autenticação: não registra senhas, cookies ou IDs de sessão.
-app.use((req,res,next)=>{
-  const watched=["/api/auth/login","/api/auth/me","/api/dashboard","/api/categories"];
-  if(!watched.includes(req.path))return next();
-  const started=Date.now();
-  const originalUrl=req.originalUrl;
-  res.on("finish",()=>{
-    const cookieHeader=req.headers.cookie||"";
-    const cookieParts=cookieHeader.split(";").map(part=>part.trim()).filter(Boolean);
-    const clientCookies=cookieParts.filter(part=>part.startsWith("nexora.client.sid="));
-    const cookieValue=clientCookies[0]?.slice("nexora.client.sid=".length)||"";
-    const setCookieHeader=res.getHeader("Set-Cookie");
-    const setCookieLine=Array.isArray(setCookieHeader)?setCookieHeader.find(value=>value.startsWith("nexora.client.sid=")):setCookieHeader;
-    const setCookieValue=typeof setCookieLine==="string"&&setCookieLine.startsWith("nexora.client.sid=")
-      ? setCookieLine.slice("nexora.client.sid=".length).split(";")[0]
-      : "";
-    const fingerprint=value=>value
-      ? crypto.createHash("sha256").update(value).digest("hex").slice(0,12)
-      : null;
-    const sessionFingerprint=fingerprint(req.sessionID);
-    const setCookieLines=Array.isArray(setCookieHeader)?setCookieHeader:(typeof setCookieHeader==="string"?[setCookieHeader]:[]);
-    const clientSetCookie=setCookieLines.find(value=>value.startsWith("nexora.client.sid="))||"";
-    const cookieAttributes=clientSetCookie.split(";").slice(1).map(value=>value.trim().split("=")[0].toLowerCase()).filter(Boolean);
-    console.log("[AUTH_DIAG]",JSON.stringify({
-      method:req.method,
-      path:originalUrl,
-      status:res.statusCode,
-      host:req.headers.host||null,
-      origin:req.headers.origin||null,
-      refererOrigin:req.headers.referer?(()=>{try{return new URL(req.headers.referer).origin}catch{return "invalid"}})():null,
-      clientCookieReceived:clientCookies.length>0,
-      clientCookieCount:clientCookies.length,
-      clientCookieFingerprint:fingerprint(cookieValue),
-      sessionFingerprint,
-      setCookieFingerprint:fingerprint(setCookieValue),
-      cookieAttributes,
-      cookieAttributeValues:Object.fromEntries(clientSetCookie.split(";").slice(1).map(value=>value.trim()).filter(Boolean).map(value=>{const parts=value.split("=");return [parts[0].toLowerCase(),parts.length>1?parts.slice(1).join("="):true];})),
-      nodeEnv:process.env.NODE_ENV||null,
-      requestIsSecure:Boolean(req.secure),
-      forwardedProto:req.headers["x-forwarded-proto"]||null,
-      sessionLoaded:Boolean(req.session),
-      userLoaded:Boolean(req.session&&req.session.user),
-      sessionCookieSet:Boolean(setCookieValue),
-      durationMs:Date.now()-started
-    }));
-  });
-  next();
-});
 app.use(express.static(path.join(__dirname,"../../frontend"),{etag:true,maxAge:0}));
 app.use("/api/auth",authRoutes);
 app.use("/api/dashboard",dashboardRoutes);

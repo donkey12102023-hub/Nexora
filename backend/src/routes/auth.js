@@ -5,6 +5,42 @@ const pool = require("../config/db");
 
 const router = express.Router();
 
+// Limit customer login attempts by both IP+email and IP to slow credential attacks.
+const loginAttempts = new Map();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_EMAIL_LIMIT = 5;
+const LOGIN_IP_LIMIT = 30;
+
+function loginAttemptKeys(req, email) {
+    const ip = String(req.ip || req.socket?.remoteAddress || "unknown");
+    return [`email:${ip}:${email}`, `ip:${ip}`];
+}
+function recentAttempts(key, now = Date.now()) {
+    const recent = (loginAttempts.get(key) || []).filter((stamp) => now - stamp < LOGIN_WINDOW_MS);
+    if (recent.length) loginAttempts.set(key, recent);
+    else loginAttempts.delete(key);
+    return recent;
+}
+function isLoginBlocked(req, email) {
+    const [emailKey, ipKey] = loginAttemptKeys(req, email);
+    return recentAttempts(emailKey).length >= LOGIN_EMAIL_LIMIT ||
+        recentAttempts(ipKey).length >= LOGIN_IP_LIMIT;
+}
+function recordLoginFailure(req, email) {
+    const now = Date.now();
+    for (const key of loginAttemptKeys(req, email)) {
+        const recent = recentAttempts(key, now);
+        recent.push(now);
+        loginAttempts.set(key, recent);
+    }
+    if (loginAttempts.size > 10000) {
+        for (const key of loginAttempts.keys()) recentAttempts(key, now);
+    }
+}
+function clearLoginFailures(req, email) {
+    for (const key of loginAttemptKeys(req, email)) loginAttempts.delete(key);
+}
+
 function publicUser(user) {
     return {
         id: user.id,
@@ -185,26 +221,36 @@ router.post("/login", async (req, res) => {
         });
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.length > 254 || password.length > 1024) {
+        return res.status(400).json({ error: "E-mail ou senha inválidos." });
+    }
+    if (isLoginBlocked(req, cleanEmail)) {
+        res.setHeader("Retry-After", String(Math.ceil(LOGIN_WINDOW_MS / 1000)));
+        return res.status(429).json({ error: "Muitas tentativas de login. Aguarde 15 minutos antes de tentar novamente." });
+    }
+
     try {
         const result = await pool.query(
             `SELECT u.id, u.business_id, u.name, u.email,
                     u.password_hash, u.role, u.is_active, b.name AS business_name
              FROM users u JOIN businesses b ON b.id = u.business_id
              WHERE u.email = $1`,
-            [email.trim().toLowerCase()]
+            [cleanEmail]
         );
 
         const user = result.rows[0];
 
-        if (
-            !user ||
-            !user.is_active ||
-            !(await bcrypt.compare(password, user.password_hash))
-        ) {
+        const passwordMatches = user && user.password_hash
+            ? await bcrypt.compare(password, user.password_hash).catch(() => false)
+            : false;
+        if (!user || !user.is_active || !passwordMatches) {
+            recordLoginFailure(req, cleanEmail);
             return res.status(401).json({
                 error: "E-mail ou senha incorretos."
             });
         }
+        clearLoginFailures(req, cleanEmail);
 
         await pool.query(
             "UPDATE users SET last_login_at = NOW() WHERE id = $1",
