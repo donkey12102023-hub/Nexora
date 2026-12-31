@@ -34,7 +34,7 @@ router.post("/",requireAuth,async(req,res)=>{
     }
     const result=await pool.query(`INSERT INTO transactions
       (business_id,description,type,amount,transaction_date,competence_date,status,paid_at,category_id,created_by)
-      VALUES($1,$2,$3,$4,$5,$5,$6,CASE WHEN $6='paid' THEN NOW() ELSE NULL END,$7,$8)
+      VALUES($1,$2,$3,$4,$5,$5,$6::varchar,CASE WHEN $6::varchar='paid' THEN NOW() ELSE NULL END,$7,$8)
       RETURNING id,description,type,amount,transaction_date,status,category_id`,
       [req.session.user.business_id,description,type,amount,date,status,categoryId,req.session.user.id]);
     res.status(201).json({...result.rows[0],amount:Number(result.rows[0].amount)});
