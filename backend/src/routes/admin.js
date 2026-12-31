@@ -241,8 +241,8 @@ router.patch("/reports/:id", async (req, res) => {
     await client.query("BEGIN");
     const old = await client.query("SELECT * FROM financial_reports WHERE id=$1 FOR UPDATE", [req.params.id]);
     if (!old.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Relatório não encontrado." }); }
-    const updated = await client.query(`UPDATE financial_reports SET title=$1,content=$2,period_start=$3,period_end=$4,status=$5,
-      updated_by_email=$6,updated_at=NOW(),published_at=CASE WHEN $5='published' THEN COALESCE(published_at,NOW()) ELSE NULL END
+    const updated = await client.query(`UPDATE financial_reports SET title=$1,content=$2,period_start=$3,period_end=$4,status=$5::varchar,
+      updated_by_email=$6,updated_at=NOW(),published_at=CASE WHEN $5::varchar='published' THEN COALESCE(published_at,NOW()) ELSE NULL END
       WHERE id=$7 RETURNING *`, [title.trim(),content,period_start||null,period_end||null,status,req.session.admin.email,req.params.id]);
     await audit(client, old.rows[0].business_id, req.session.admin.email, status==="published"?"admin_publish":"admin_update", "report", req.params.id, { old: {title:old.rows[0].title,content:old.rows[0].content,period_start:old.rows[0].period_start,period_end:old.rows[0].period_end,status:old.rows[0].status}, new:{title:title.trim(),content,period_start:period_start||null,period_end:period_end||null,status} });
     await client.query("COMMIT");
